@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+server/node_modules/
+client/node_modules/
+
+# Build output
+dist/
+server/dist/
+client/dist/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Local downloaded archives & scratch
+pilot_pack.zip
+tms_docs.txt
+*.log
+.DS_Store
+Thumbs.db
+.github/modernize/

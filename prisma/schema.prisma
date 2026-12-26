@@ -1,0 +1,210 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("OPERATOR")
+  createdAt    DateTime @default(now())
+}
+
+model BrandConfig {
+  id                  String   @id @default(cuid())
+  brandName           String   @unique
+  agentTone           String   @default("polite_helpful")
+  supportedLanguages  String[] @default(["en", "hi", "hinglish", "ta"])
+  allowedActions      String[] @default(["reattempt", "address_update", "prepaid", "rto", "opt_out"])
+  reminderDelayMins   Int      @default(30)
+  rtoCostInr          Int      @default(175)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model Shipment {
+  id                String                  @id @default(cuid())
+  awb               String                  @unique
+  orderId           String?
+  brand             String
+  customerName      String
+  customerPhone     String
+  preferredLanguage String?
+  addressLine1      String
+  addressLandmark   String?
+  addressCity       String
+  addressState      String?
+  pincode           String
+  paymentMode       String                  @default("COD")
+  codAmount         Int                     @default(0)
+  tmsStatus         String                  @default("NDR_OPEN")
+  resolutionStatus  String                  @default("PENDING")
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+  ndrEvents         NdrEvent[]
+  conversations     Conversation[]
+  timelineEvents    ShipmentTimelineEvent[]
+  tmsWrites         TmsWriteOperation[]
+
+  @@index([brand])
+  @@index([pincode])
+  @@index([resolutionStatus])
+}
+
+model NdrEvent {
+  id            String         @id @default(cuid())
+  ndrId         String         @unique
+  shipmentId    String
+  shipment      Shipment       @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  reasonCode    String
+  courierRemark String
+  attemptNo     Int            @default(1)
+  attemptedAt   DateTime
+  status        String         @default("open")
+  rawPayload    Json?
+  createdAt     DateTime       @default(now())
+  conversations Conversation[]
+
+  @@index([reasonCode])
+  @@index([attemptedAt])
+  @@index([status])
+}
+
+model Conversation {
+  id             String               @id @default(cuid())
+  shipmentId     String
+  shipment       Shipment             @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  ndrEventId     String?
+  ndrEvent       NdrEvent?            @relation(fields: [ndrEventId], references: [id])
+  state          String               @default("INITIATED")
+  language       String               @default("en")
+  abuseCount     Int                  @default(0)
+  reminderSent   Boolean              @default(false)
+  humanTakeover  Boolean              @default(false)
+  assignedTo     String?
+  evalTmsKey     String?
+  startedAt      DateTime             @default(now())
+  resolvedAt     DateTime?
+  closedAt       DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  messages       Message[]
+  outcome        ConversationOutcome?
+  takeovers      HumanTakeover[]
+  reminderJobs   ReminderJob[]
+
+  @@index([shipmentId])
+  @@index([state])
+  @@index([language])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         String // CUSTOMER | AGENT | OPERATOR | SYSTEM_NOTE
+  text           String
+  metadata       Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model ConversationOutcome {
+  id             String       @id @default(cuid())
+  conversationId String       @unique
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  outcomeType    String // REATTEMPT_SCHEDULED | ADDRESS_UPDATED | RTO_CONFIRMED | PREPAID_SWITCH_REQUESTED | PENDING_CUSTOMER | HUMAN_ESCALATION | OPTED_OUT
+  reattemptDate  String?
+  reattemptSlot  String?
+  addressLine1   String?
+  addressLandmark String?
+  addressCity    String?
+  addressState   String?
+  addressPincode String?
+  confirmedByCustomer Boolean @default(false)
+  notes          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model ShipmentTimelineEvent {
+  id         String   @id @default(cuid())
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  eventType  String
+  source     String // SYSTEM | AGENT | CUSTOMER | OPERATOR | TMS
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([shipmentId, createdAt])
+  @@index([eventType])
+}
+
+model TmsWriteOperation {
+  id             String   @id @default(cuid())
+  shipmentId     String
+  shipment       Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  operationType  String // reattempt | address | payment-mode | rto | opt-out
+  idempotencyKey String   @unique
+  payload        Json
+  status         String   @default("INITIATED") // INITIATED | CONFIRMED | FAILED | UNCERTAIN
+  attempts       Int      @default(0)
+  lastError      String?
+  responseBody   Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([shipmentId])
+  @@index([status])
+}
+
+model IdempotencyRecord {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  scope     String
+  status    String   @default("PENDING") // PENDING | COMPLETED | FAILED
+  response  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model HumanTakeover {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  operatorName   String
+  action         String // TAKEOVER | RESUME_AI | CLOSE
+  note           String?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId])
+}
+
+model ReminderJob {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  scheduledFor   DateTime
+  sentAt         DateTime?
+  status         String       @default("PENDING") // PENDING | SENT | CANCELLED
+  createdAt      DateTime     @default(now())
+
+  @@index([status, scheduledFor])
+}
+
+model SyncState {
+  id              String    @id @default("tms_default")
+  lastSyncAt      DateTime?
+  lastSuccessWrite DateTime?
+  syncStatus      String    @default("IDLE")
+  totalSynced     Int       @default(0)
+  lastError       String?
+  updatedAt       DateTime  @updatedAt
+}

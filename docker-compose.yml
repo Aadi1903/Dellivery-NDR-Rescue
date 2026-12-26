@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: dellivery-rescue-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: dellivery_rescue
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: server
+    container_name: dellivery-rescue-server
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/dellivery_rescue?schema=public
+      TMS_BASE_URL: https://d2fx6o52qv8n2b.cloudfront.net
+      TMS_API_KEY: ${TMS_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      ENABLE_EVAL_API: ${ENABLE_EVAL_API:-true}
+      REMINDER_DELAY_MINUTES: ${REMINDER_DELAY_MINUTES:-30}
+      RTO_COST_INR: ${RTO_COST_INR:-175}
+      PORT: 4000
+      DEMO_OPS_EMAIL: ${DEMO_OPS_EMAIL:-ops@dellivery.in}
+      DEMO_OPS_PASSWORD: ${DEMO_OPS_PASSWORD:-dellivery123}
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: client
+    container_name: dellivery-rescue-client
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

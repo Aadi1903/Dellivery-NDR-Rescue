@@ -1,0 +1,27 @@
+FROM node:22-alpine AS base
+WORKDIR /app
+
+COPY package.json ./
+COPY server/package.json ./server/
+COPY client/package.json ./client/
+COPY prisma ./prisma/
+COPY pilot_pack ./pilot_pack/
+
+RUN npm install
+
+FROM base AS server
+COPY server ./server
+RUN npx prisma generate --schema=prisma/schema.prisma
+RUN npm run build --workspace=server
+EXPOSE 4000
+CMD ["npm", "run", "start", "--workspace=server"]
+
+FROM base AS client-build
+COPY client ./client
+RUN npm run build --workspace=client
+
+FROM nginx:alpine AS client
+COPY client/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=client-build /app/client/dist /usr/share/nginx/html
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]
