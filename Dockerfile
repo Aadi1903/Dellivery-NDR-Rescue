@@ -21,7 +21,7 @@ EXPOSE 4000
 CMD ["npm", "run", "start", "--workspace=server"]
 
 FROM nginx:alpine AS client
-ENV BACKEND_URL=http://backend:4000
+ENV BACKEND_URL=http://dellivery-rescue-api:10000
 COPY client/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=client-build /app/client/dist /usr/share/nginx/html
 EXPOSE 80
