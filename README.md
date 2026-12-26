@@ -37,7 +37,7 @@ A production-style MVP built for the **Dellivery NDR Rescue** hackathon challeng
    ```
 
 ## Deploying on Render
-The `render.yaml` blueprint deploys the API, PostgreSQL database, and Docker-based frontend. The API initializes and seeds the database on startup. The frontend's Nginx config proxies `/api` requests to `BACKEND_URL`; the blueprint sets this to the API's Render private hostname. If deploying the frontend separately, set `BACKEND_URL` to `http://<api-private-hostname>:10000` in the frontend service environment and redeploy. Do not use `backend` as the hostname outside Docker Compose. The Docker image defaults to the Render API hostname; Docker Compose overrides it with `http://backend:4000`.
+The `render.yaml` blueprint deploys one Docker web service that serves both the React frontend and Express API, plus PostgreSQL. The web service initializes and seeds the database on startup. For a single Render web service, deploy the default `app` target from the root `Dockerfile`; no frontend-to-backend proxy hostname is required.
 
 ## Evaluation API
 When `ENABLE_EVAL_API=true`:

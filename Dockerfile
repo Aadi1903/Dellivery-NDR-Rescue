@@ -26,3 +26,11 @@ COPY client/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=client-build /app/client/dist /usr/share/nginx/html
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
+
+FROM base AS app
+COPY server ./server
+COPY --from=client-build /app/client/dist ./client/dist
+RUN npx prisma generate --schema=prisma/schema.prisma
+RUN npm run build --workspace=server
+EXPOSE 4000
+CMD ["sh", "-c", "npm run db:push && npm run db:seed && npm run start --workspace=server"]

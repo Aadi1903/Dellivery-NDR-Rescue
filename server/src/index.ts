@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import cors from 'cors';
 import express, { type Request, type Response, type NextFunction } from 'express';
+import path from 'node:path';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { config } from './config.js';
@@ -823,6 +824,15 @@ app.put('/api/settings/brands/:id', requireAuth, async (req, res) => {
     data: parsed.data,
   });
   res.json(updated);
+});
+
+const clientDistPath = path.resolve(process.cwd(), '../client/dist');
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API route not found' });
+});
+app.use(express.static(clientDistPath));
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(clientDistPath, 'index.html'));
 });
 
 app.listen(config.PORT, () => {
